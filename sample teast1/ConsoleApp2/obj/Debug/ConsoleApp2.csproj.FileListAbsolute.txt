@@ -1,0 +1,2 @@
+C:\Users\361372\Desktop\Class room\sample teast1\ConsoleApp2\obj\Debug\ConsoleApp2.csproj.AssemblyReference.cache
+C:\Users\361372\Desktop\Class room\sample teast1\ConsoleApp2\obj\Debug\ConsoleApp2.csproj.CoreCompileInputs.cache
