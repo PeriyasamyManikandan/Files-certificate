@@ -1,0 +1,838 @@
+using System;
+using System.Linq;
+using System.Web.Mvc;
+using SportsTournamentRegistrationSystem.Models;
+using SportsTournamentRegistrationSystem.Models.ViewModels;
+
+namespace SportsTournamentRegistrationSystem.Controllers
+{
+    public class RegistrationController : Controller
+    {
+        private SportsTournamentEntities db =
+            new SportsTournamentEntities();
+
+
+        // =========================================================
+        // PARTICIPANT - REGISTER GET
+        // =========================================================
+
+        [HttpGet]
+        public ActionResult Register(int? tournamentId)
+        {
+            try
+            {
+                // Participant login check
+                if (Session["ParticipantId"] == null ||
+                    Session["Role"] == null ||
+                    Session["Role"].ToString() != "Participant")
+                {
+                    TempData["Error"] = "Please login as a participant.";
+
+                    return RedirectToAction(
+                        "ParticipantLogin",
+                        "Account");
+                }
+
+
+                // Tournament ID check
+                if (tournamentId == null)
+                {
+                    TempData["Error"] =
+                        "Tournament ID is required.";
+
+                    return RedirectToAction(
+                        "Index",
+                        "Participant");
+                }
+
+
+                // Find tournament
+                var tournament = db.Tournaments
+                    .FirstOrDefault(t =>
+                        t.TournamentId == tournamentId.Value);
+
+
+                if (tournament == null)
+                {
+                    TempData["Error"] =
+                        "Tournament not found.";
+
+                    return RedirectToAction(
+                        "Index",
+                        "Participant");
+                }
+
+
+                // Count current registrations
+                int currentParticipants =
+                    db.Registrations.Count(r =>
+                        r.TournamentId == tournament.TournamentId &&
+                        r.Status != "Cancelled");
+
+
+                // Registration date validation
+                bool dateOpen =
+                    DateTime.Today >=
+                    tournament.RegistrationStartDate &&
+                    DateTime.Today <=
+                    tournament.RegistrationEndDate;
+
+
+                // Tournament status
+                bool statusOpen =
+                    tournament.Status == "Active";
+
+
+                // Participant limit
+                bool slotsAvailable =
+                    currentParticipants <
+                    tournament.ParticipantLimit;
+
+
+                bool registrationOpen =
+                    dateOpen &&
+                    statusOpen &&
+                    slotsAvailable;
+
+
+                // Create ViewModel
+                var model =
+                    new TournamentRegistrationViewModel
+                    {
+                        TournamentId =
+                            tournament.TournamentId,
+
+                        TournamentName =
+                            tournament.TournamentName,
+
+                        SportName =
+                            tournament.Sport != null
+                                ? tournament.Sport.SportName
+                                : "",
+
+                        Description =
+                            tournament.Description,
+
+                        RegistrationStartDate =
+                            tournament.RegistrationStartDate,
+
+                        RegistrationEndDate =
+                            tournament.RegistrationEndDate,
+
+                        ParticipantLimit =
+                            tournament.ParticipantLimit,
+
+                        CurrentParticipants =
+                            currentParticipants,
+
+                        RegistrationFee =
+                            tournament.RegistrationFee,
+
+                        Status =
+                            tournament.Status,
+
+                        GameType =
+                            tournament.GameType,
+
+                        IsRegistrationOpen =
+                            registrationOpen
+                    };
+
+
+                return View(model);
+            }
+            catch (Exception)
+            {
+                TempData["Error"] =
+                    "Unable to load registration page.";
+
+                return RedirectToAction(
+                    "Index",
+                    "Participant");
+            }
+        }
+
+
+        // =========================================================
+        // PARTICIPANT - REGISTER POST
+        // =========================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult Register(
+            TournamentRegistrationViewModel model)
+        {
+            try
+            {
+                // Participant login check
+                if (Session["ParticipantId"] == null ||
+                    Session["Role"] == null ||
+                    Session["Role"].ToString() != "Participant")
+                {
+                    TempData["Error"] =
+                        "Please login as a participant.";
+
+                    return RedirectToAction(
+                        "ParticipantLogin",
+                        "Account");
+                }
+
+
+                int participantId =
+                    Convert.ToInt32(
+                        Session["ParticipantId"]);
+
+
+                // Tournament ID check
+                if (model == null ||
+                    model.TournamentId <= 0)
+                {
+                    TempData["Error"] =
+                        "Tournament ID is required.";
+
+                    return RedirectToAction(
+                        "Index",
+                        "Participant");
+                }
+
+
+                // Find tournament
+                var tournament =
+                    db.Tournaments.FirstOrDefault(t =>
+                        t.TournamentId ==
+                        model.TournamentId);
+
+
+                if (tournament == null)
+                {
+                    TempData["Error"] =
+                        "Tournament not found.";
+
+                    return RedirectToAction(
+                        "Index",
+                        "Participant");
+                }
+
+
+                // Tournament status
+                if (tournament.Status != "Active")
+                {
+                    TempData["Error"] =
+                        "This tournament is not active.";
+
+                    return RedirectToAction(
+                        "Index",
+                        "Participant");
+                }
+
+
+                // Registration date validation
+                if (DateTime.Today <
+                    tournament.RegistrationStartDate ||
+                    DateTime.Today >
+                    tournament.RegistrationEndDate)
+                {
+                    TempData["Error"] =
+                        "Registration is currently closed.";
+
+                    return RedirectToAction(
+                        "Index",
+                        "Participant");
+                }
+
+
+                // Duplicate registration check
+                bool alreadyRegistered =
+                    db.Registrations.Any(r =>
+                        r.ParticipantId == participantId &&
+                        r.TournamentId ==
+                            tournament.TournamentId &&
+                        r.Status != "Cancelled");
+
+
+                if (alreadyRegistered)
+                {
+                    TempData["Error"] =
+                        "You have already registered for this tournament.";
+
+                    return RedirectToAction(
+                        "MyRegistrations");
+                }
+
+
+                // Participant limit
+                int currentParticipants =
+                    db.Registrations.Count(r =>
+                        r.TournamentId ==
+                            tournament.TournamentId &&
+                        r.Status != "Cancelled");
+
+
+                if (currentParticipants >=
+                    tournament.ParticipantLimit)
+                {
+                    TempData["Error"] =
+                        "Tournament participant limit is full.";
+
+                    return RedirectToAction(
+                        "Index",
+                        "Participant");
+                }
+
+
+                // =================================================
+                // GAME TYPE VALIDATION
+                // =================================================
+
+                if (tournament.GameType == "Team")
+                {
+                    if (string.IsNullOrWhiteSpace(
+                        model.TeamName))
+                    {
+                        ModelState.AddModelError(
+                            "TeamName",
+                            "Team name is required.");
+                    }
+                }
+
+
+                if (tournament.GameType == "Doubles")
+                {
+                    if (string.IsNullOrWhiteSpace(
+                        model.PartnerName))
+                    {
+                        ModelState.AddModelError(
+                            "PartnerName",
+                            "Partner name is required.");
+                    }
+                }
+
+
+                if (!ModelState.IsValid)
+                {
+                    model.TournamentName =
+                        tournament.TournamentName;
+
+                    model.SportName =
+                        tournament.Sport != null
+                            ? tournament.Sport.SportName
+                            : "";
+
+                    model.Description =
+                        tournament.Description;
+
+                    model.RegistrationStartDate =
+                        tournament.RegistrationStartDate;
+
+                    model.RegistrationEndDate =
+                        tournament.RegistrationEndDate;
+
+                    model.ParticipantLimit =
+                        tournament.ParticipantLimit;
+
+                    model.CurrentParticipants =
+                        currentParticipants;
+
+                    model.RegistrationFee =
+                        tournament.RegistrationFee;
+
+                    model.Status =
+                        tournament.Status;
+
+                    model.GameType =
+                        tournament.GameType;
+
+                    model.IsRegistrationOpen = true;
+
+                    return View(model);
+                }
+
+
+                // =================================================
+                // CREATE REGISTRATION
+                // =================================================
+
+                var registration =
+                    new Registration();
+
+                registration.ParticipantId =
+                    participantId;
+
+                registration.TournamentId =
+                    tournament.TournamentId;
+
+                registration.RegistrationDate =
+                    DateTime.Now;
+
+                registration.Status =
+                    "Pending";
+
+                registration.TeamName =
+                    model.TeamName;
+
+
+                db.Registrations.Add(registration);
+
+                db.SaveChanges();
+
+
+                // =================================================
+                // TEAM MEMBERS
+                // =================================================
+
+                if (tournament.GameType == "Team")
+                {
+                    if (model.TeamMembers != null)
+                    {
+                        foreach (var member
+                            in model.TeamMembers)
+                        {
+                            if (!string.IsNullOrWhiteSpace(
+                                member.MemberName))
+                            {
+                                var registrationMember =
+                                    new RegistrationMember();
+
+                                registrationMember.RegistrationId =
+                                    registration.RegistrationId;
+
+                                registrationMember.MemberName =
+                                    member.MemberName;
+
+                                registrationMember.MemberPhone =
+                                    member.MemberPhone;
+
+                                registrationMember.IsCaptain =
+                                    member.IsCaptain;
+
+                                db.RegistrationMembers.Add(
+                                    registrationMember);
+                            }
+                        }
+                    }
+                }
+
+
+                // =================================================
+                // DOUBLES PARTNER
+                // =================================================
+
+                if (tournament.GameType == "Doubles")
+                {
+                    if (!string.IsNullOrWhiteSpace(
+                        model.PartnerName))
+                    {
+                        var partner =
+                            new RegistrationMember();
+
+                        partner.RegistrationId =
+                            registration.RegistrationId;
+
+                        partner.MemberName =
+                            model.PartnerName;
+
+                        partner.MemberPhone =
+                            null;
+
+                        partner.IsCaptain =
+                            false;
+
+                        db.RegistrationMembers.Add(
+                            partner);
+                    }
+                }
+
+
+                db.SaveChanges();
+
+
+                // =================================================
+                // GO TO PAYMENT
+                // =================================================
+
+                TempData["Success"] =
+                    "Registration created successfully. Please complete payment.";
+
+                return RedirectToAction(
+                    "Create",
+                    "Payment",
+                    new
+                    {
+                        registrationId =
+                            registration.RegistrationId
+                    });
+            }
+            catch (Exception)
+            {
+                TempData["Error"] =
+                    "Unable to complete registration.";
+
+                return RedirectToAction(
+                    "Index",
+                    "Participant");
+            }
+        }
+
+
+        // =========================================================
+        // PARTICIPANT - MY REGISTRATIONS
+        // =========================================================
+
+        [HttpGet]
+        public ActionResult MyRegistrations()
+        {
+            try
+            {
+                // Participant login check
+                if (Session["ParticipantId"] == null ||
+                    Session["Role"] == null ||
+                    Session["Role"].ToString() != "Participant")
+                {
+                    TempData["Error"] =
+                        "Please login as a participant.";
+
+                    return RedirectToAction(
+                        "ParticipantLogin",
+                        "Account");
+                }
+
+
+                int participantId =
+                    Convert.ToInt32(
+                        Session["ParticipantId"]);
+
+
+                var registrations =
+                    db.Registrations
+                        .Include("Tournament")
+                        .Include("RegistrationMembers")
+                        .Include("Payments")
+                        .Include("Participant")
+                        .Where(r =>
+                            r.ParticipantId ==
+                            participantId)
+                        .OrderByDescending(
+                            r => r.RegistrationDate)
+                        .ToList();
+
+
+                return View(registrations);
+            }
+            catch (Exception)
+            {
+                TempData["Error"] =
+                    "Unable to load your registrations.";
+
+                return RedirectToAction(
+                    "Index",
+                    "Participant");
+            }
+        }
+
+
+        // =========================================================
+        // PARTICIPANT - CANCEL REGISTRATION
+        // =========================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult CancelRegistration(int id)
+        {
+            try
+            {
+                // Participant login check
+                if (Session["ParticipantId"] == null ||
+                    Session["Role"] == null ||
+                    Session["Role"].ToString() != "Participant")
+                {
+                    TempData["Error"] =
+                        "Please login as a participant.";
+
+                    return RedirectToAction(
+                        "ParticipantLogin",
+                        "Account");
+                }
+
+
+                int participantId =
+                    Convert.ToInt32(
+                        Session["ParticipantId"]);
+
+
+                var registration =
+                    db.Registrations.FirstOrDefault(r =>
+                        r.RegistrationId == id &&
+                        r.ParticipantId == participantId);
+
+
+                if (registration == null)
+                {
+                    TempData["Error"] =
+                        "Registration not found.";
+
+                    return RedirectToAction(
+                        "MyRegistrations");
+                }
+
+
+                // Only Pending registrations can be cancelled
+                if (registration.Status != "Pending")
+                {
+                    TempData["Error"] =
+                        "Only pending registrations can be cancelled.";
+
+                    return RedirectToAction(
+                        "MyRegistrations");
+                }
+
+
+                registration.Status =
+                    "Cancelled";
+
+
+                db.SaveChanges();
+
+
+                TempData["Success"] =
+                    "Registration cancelled successfully.";
+
+
+                return RedirectToAction(
+                    "MyRegistrations");
+            }
+            catch (Exception)
+            {
+                TempData["Error"] =
+                    "Unable to cancel registration.";
+
+                return RedirectToAction(
+                    "MyRegistrations");
+            }
+        }
+
+
+        // =========================================================
+        // ADMIN - MANAGE REGISTRATIONS
+        // =========================================================
+
+        [HttpGet]
+        public ActionResult Index()
+        {
+            try
+            {
+                // Admin login check
+                if (Session["AdminId"] == null ||
+                    Session["Role"] == null ||
+                    Session["Role"].ToString() != "Admin")
+                {
+                    TempData["Error"] =
+                        "Please login as admin.";
+
+                    return RedirectToAction(
+                        "AdminLogin",
+                        "Account");
+                }
+
+
+                var registrations =
+                    db.Registrations
+                        .Include("Participant")
+                        .Include("Tournament")
+                        .Include("RegistrationMembers")
+                        .Include("Payments")
+                        .OrderByDescending(
+                            r => r.RegistrationDate)
+                        .ToList();
+
+
+                return View(registrations);
+            }
+            catch (Exception)
+            {
+                TempData["Error"] =
+                    "Unable to load registrations.";
+
+                return RedirectToAction(
+                    "Index",
+                    "Admin");
+            }
+        }
+
+
+        // =========================================================
+        // ADMIN - APPROVE
+        // =========================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult Approve(int id)
+        {
+            try
+            {
+                // Admin login check
+                if (Session["AdminId"] == null ||
+                    Session["Role"] == null ||
+                    Session["Role"].ToString() != "Admin")
+                {
+                    TempData["Error"] =
+                        "Please login as admin.";
+
+                    return RedirectToAction(
+                        "AdminLogin",
+                        "Account");
+                }
+
+
+                var registration =
+                    db.Registrations.FirstOrDefault(
+                        r => r.RegistrationId == id);
+
+
+                if (registration == null)
+                {
+                    TempData["Error"] =
+                        "Registration not found.";
+
+                    return RedirectToAction(
+                        "Index");
+                }
+
+
+                // Only pending registrations
+                if (registration.Status != "Pending")
+                {
+                    TempData["Error"] =
+                        "Only pending registrations can be approved.";
+
+                    return RedirectToAction(
+                        "Index");
+                }
+
+
+                // Check successful payment
+                var payment =
+                    db.Payments.FirstOrDefault(p =>
+                        p.RegistrationId ==
+                            registration.RegistrationId &&
+                        p.PaymentStatus ==
+                            "Successful");
+
+
+                if (payment == null)
+                {
+                    TempData["Error"] =
+                        "Registration cannot be approved because payment is not completed.";
+
+                    return RedirectToAction(
+                        "Index");
+                }
+
+
+                registration.Status =
+                    "Approved";
+
+
+                db.SaveChanges();
+
+
+                TempData["Success"] =
+                    "Registration approved successfully.";
+
+
+                return RedirectToAction(
+                    "Index");
+            }
+            catch (Exception)
+            {
+                TempData["Error"] =
+                    "Unable to approve registration.";
+
+                return RedirectToAction(
+                    "Index");
+            }
+        }
+
+
+        // =========================================================
+        // ADMIN - CANCEL
+        // =========================================================
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public ActionResult Cancel(int id)
+        {
+            try
+            {
+                // Admin login check
+                if (Session["AdminId"] == null ||
+                    Session["Role"] == null ||
+                    Session["Role"].ToString() != "Admin")
+                {
+                    TempData["Error"] =
+                        "Please login as admin.";
+
+                    return RedirectToAction(
+                        "AdminLogin",
+                        "Account");
+                }
+
+
+                var registration =
+                    db.Registrations.FirstOrDefault(
+                        r => r.RegistrationId == id);
+
+
+                if (registration == null)
+                {
+                    TempData["Error"] =
+                        "Registration not found.";
+
+                    return RedirectToAction(
+                        "Index");
+                }
+
+
+                if (registration.Status != "Pending")
+                {
+                    TempData["Error"] =
+                        "Only pending registrations can be cancelled.";
+
+                    return RedirectToAction(
+                        "Index");
+                }
+
+
+                registration.Status =
+                    "Cancelled";
+
+
+                db.SaveChanges();
+
+
+                TempData["Success"] =
+                    "Registration cancelled successfully.";
+
+
+                return RedirectToAction(
+                    "Index");
+            }
+            catch (Exception)
+            {
+                TempData["Error"] =
+                    "Unable to cancel registration.";
+
+                return RedirectToAction(
+                    "Index");
+            }
+        }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                db.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+}
