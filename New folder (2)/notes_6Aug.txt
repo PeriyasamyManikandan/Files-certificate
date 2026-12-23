@@ -1,0 +1,22 @@
+char ->fixed
+sure about the char
+ mobilenumbar char(10)
+ address char(10)
+   5 char,remaining 5 char waste
+   
+varchar->size will vary 
+unicode ->universal any language you 
+can write
+nchar 
+nvarchar
+ntext
+dynamic sql ->it solves 
+scnenarios that standard static 
+sql can not handle
+1.dynamic search filters 
+2.conditional sorting
+
+select * from tablename
+var result=from dummy in source
+           where condition 
+		   select dummy

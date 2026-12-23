@@ -1,0 +1,25 @@
+sequel
+ansi sql
+t sql->microsoft
+microsoft access
+microsoft tsql
+sqlserver authentication
+username:sa
+Password:Nttdata@123
+	ddl
+	1.create
+	2.alter
+	3.drop
+	dbo ->schema name
+	database owner 
+	schema  distinct,named logical container 
+	used to group and organize database objects 
+	like tables,views,stored procedures and triggers 
+	schema like a folder name
+	DCL->revoke,deny and grant
+	dml
+	insert 
+	update 
+	delete
+	login 
+	

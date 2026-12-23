@@ -1,0 +1,13 @@
+Think of the flow as:
+User Request
+     ↓
+Controller Action
+     ↓
+Exception occurs
+     ↓
+[HandleError]
+     ↓
+Error.cshtml
+     ↓
+Friendly error message
+ 

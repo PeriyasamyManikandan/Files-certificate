@@ -1,0 +1,22 @@
+<employees>
+	<emp id=123></emp>
+</employees>
+
+Connected architecture ado.net
+1.ExecuteScalar()
+-->aggregate function 
+count()
+sum()
+return single value
+2.ExecuteReader()
+->read the data in forward direction
+->DataReader->select query  
+3.ExecuteNonQuery()
+ DML->operation ->insert,update and delete
+ 1.DataSoure ->server name
+2.Trusted_Connection=true
+windows authentication 
+Trusted_Connection=false
+username=sa
+password=Nttdata@123
+3.Initial Catalog/Database ->Database name

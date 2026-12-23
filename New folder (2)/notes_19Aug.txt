@@ -1,0 +1,7 @@
+xmlhttprequest object latest browser
+
+old browser 
+activex 
+
+500
+404

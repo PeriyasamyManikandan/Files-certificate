@@ -1,0 +1,13 @@
+1.Windows form is gui desktop applications that run 
+locally on microsoft windows 
+1.Real world application of windows form 
+1.Internal corporate and Enterprise Application
+2.Legacy system maintenance
+3.Offline and isolated environment 
+4.Utility Tools and Rapid Prototypes 
+5.Niche & Mission Critical Software 
+common app types build with windows forms
+1.Data Entry dashboards
+2.Hardware Management Tools 
+3.System Utility ->local tools like file managers,
+text editors,calculator apps and network configuratiomn 
